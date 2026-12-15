@@ -2,7 +2,7 @@
 -- This file is loaded when opening YAML files
 
 local bufnr = vim.api.nvim_get_current_buf()
-local filepath = vim.api.nvim_buf_get_name(bufnr)
+local filepath = vim.api.nvim_buf_get_name(bufnr):gsub('\\', '/')
 
 -- Only run for GitHub Actions workflow and composite action files
 -- Patterns:

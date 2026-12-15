@@ -4,7 +4,7 @@ local M = {}
 ---@param path string File path
 ---@return boolean
 function M.is_workflow_file(path)
-  return path:match('%.github/workflows/[^/]+%.ya?ml$') ~= nil
+  return path:gsub('\\', '/'):match('%.github/workflows/[^/]+%.ya?ml$') ~= nil
 end
 
 ---Extract workflow name from YAML content using treesitter (the `name:` field)
@@ -108,9 +108,10 @@ function M.find_workflow_files()
   local all_files = vim.list_extend(files, yaml_files)
   local relative_files = {}
 
+  local normalized_cwd = cwd:gsub('\\', '/')
   for _, file in ipairs(all_files) do
-    -- Convert absolute path to relative path
-    local relative = file:gsub('^' .. vim.pesc(cwd) .. '/', '')
+    -- Normalize backslashes on Windows and convert absolute path to relative path
+    local relative = file:gsub('\\', '/'):gsub('^' .. vim.pesc(normalized_cwd) .. '/', '')
     table.insert(relative_files, relative)
   end
 
