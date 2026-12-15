@@ -27,6 +27,21 @@ describe('workflow.detector', function()
         path = '/path/to/project/.github/actions/test/action.yml',
         expected = false,
       },
+      {
+        name = 'should return true for Windows .github\\workflows\\*.yml paths',
+        path = 'C:\\path\\to\\project\\.github\\workflows\\ci.yml',
+        expected = true,
+      },
+      {
+        name = 'should return true for Windows .github\\workflows\\*.yaml paths',
+        path = 'C:\\path\\to\\project\\.github\\workflows\\test.yaml',
+        expected = true,
+      },
+      {
+        name = 'should return false for Windows .github\\actions\\*\\action.yml paths',
+        path = 'C:\\path\\to\\project\\.github\\actions\\test\\action.yml',
+        expected = false,
+      },
     }
 
     for _, tc in ipairs(test_cases) do
@@ -252,6 +267,37 @@ describe('workflow.detector', function()
 
       local result = detector.find_workflow_files()
       assert.equals(0, #result)
+    end)
+
+    it('should normalize Windows backslash paths to relative POSIX paths', function()
+      local git = require('github-actions.lib.git')
+      local git_root_stub = stub(git, 'get_git_root')
+      git_root_stub.returns('C:/Users/dev/project')
+
+      local original_isdirectory = vim.fn.isdirectory
+      local original_glob = vim.fn.glob
+
+      vim.fn.getcwd = function()
+        return 'C:\\Users\\dev\\project'
+      end
+      vim.fn.isdirectory = function()
+        return 1
+      end
+      vim.fn.glob = function(pattern)
+        if pattern:match('%.yml$') then
+          return { 'C:\\Users\\dev\\project\\.github\\workflows\\ci.yml' }
+        end
+        return { 'C:\\Users\\dev\\project\\.github\\workflows\\deploy.yaml' }
+      end
+
+      local ok, result = pcall(detector.find_workflow_files)
+
+      vim.fn.isdirectory = original_isdirectory
+      vim.fn.glob = original_glob
+      git_root_stub:revert()
+
+      assert.is_true(ok)
+      assert.same({ '.github/workflows/ci.yml', '.github/workflows/deploy.yaml' }, result)
     end)
   end)
 end)
