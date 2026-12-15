@@ -102,7 +102,7 @@ end
 ---@param callback fun(logs: string|nil, err: string|nil) Callback with logs text or error
 function M.fetch_logs(_, job_id, callback)
   local api_path = string.format('repos/{owner}/{repo}/actions/jobs/%d/logs', job_id)
-  vim.system({ 'gh', 'api', api_path }, { text = true }, function(result)
+  local function finish(result)
     vim.schedule(function()
       if result.code ~= 0 then
         callback(nil, result.stderr)
@@ -111,6 +111,15 @@ function M.fetch_logs(_, job_id, callback)
 
       callback(result.stdout, nil)
     end)
+  end
+
+  vim.system({ 'gh', 'api', api_path, '--allow-escape-sequences' }, { text = true }, function(result)
+    if result.code ~= 0 and (result.stderr or ''):find('unknown flag: --allow-escape-sequences', 1, true) then
+      vim.system({ 'gh', 'api', api_path }, { text = true }, finish)
+      return
+    end
+
+    finish(result)
   end)
 end
 

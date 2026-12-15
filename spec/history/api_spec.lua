@@ -354,6 +354,69 @@ describe('workflow.history', function()
       assert.is.not_nil(result_err)
       assert.matches('Failed to fetch logs', result_err)
     end)
+
+    it('should pass --allow-escape-sequences to gh api', function()
+      stub(vim, 'system')
+      local calls = {}
+      vim.system.invokes(function(cmd, _, callback)
+        table.insert(calls, cmd)
+        callback({ code = 0, stdout = '2025-10-18T04:09:31Z \27[32mok\27[0m\n', stderr = '' })
+      end)
+
+      local result_logs
+      local result_err
+
+      history.fetch_logs(123, 456, function(logs, err)
+        result_logs = logs
+        result_err = err
+      end)
+
+      flush_scheduled()
+
+      assert.equals(1, #calls)
+      assert.are.same(
+        { 'gh', 'api', 'repos/{owner}/{repo}/actions/jobs/456/logs', '--allow-escape-sequences' },
+        calls[1]
+      )
+      assert.is_nil(result_err)
+      assert.equals('2025-10-18T04:09:31Z \27[32mok\27[0m\n', result_logs)
+    end)
+
+    it('should fall back without --allow-escape-sequences on older gh versions', function()
+      stub(vim, 'system')
+      local calls = {}
+      vim.system.invokes(function(cmd, _, callback)
+        table.insert(calls, cmd)
+        if #calls == 1 then
+          callback({
+            code = 1,
+            stdout = '',
+            stderr = 'unknown flag: --allow-escape-sequences',
+          })
+          return
+        end
+        callback({ code = 0, stdout = '2025-10-18T04:09:31Z ok\n', stderr = '' })
+      end)
+
+      local result_logs
+      local result_err
+
+      history.fetch_logs(123, 456, function(logs, err)
+        result_logs = logs
+        result_err = err
+      end)
+
+      flush_scheduled()
+
+      assert.equals(2, #calls)
+      assert.are.same(
+        { 'gh', 'api', 'repos/{owner}/{repo}/actions/jobs/456/logs', '--allow-escape-sequences' },
+        calls[1]
+      )
+      assert.are.same({ 'gh', 'api', 'repos/{owner}/{repo}/actions/jobs/456/logs' }, calls[2])
+      assert.is_nil(result_err)
+      assert.equals('2025-10-18T04:09:31Z ok\n', result_logs)
+    end)
   end)
 
   describe('rerun', function()
